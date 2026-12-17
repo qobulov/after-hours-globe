@@ -29,14 +29,20 @@ var tex=new THREE.CanvasTexture(cv);tex.anisotropy=8;tex.minFilter=THREE.LinearM
 // ---- country index map
 var CM=new Uint8Array(CW*CH);(function(){var r=atob(CRLE),k=0;for(var i=0;i<r.length;i+=2){var v=r.charCodeAt(i),n=r.charCodeAt(i+1);CM.fill(v,k,k+n);k+=n;}})();
 function cid(u,v){return CM[Math.min(CH-1,(v*CH)|0)*CW+Math.min(CW-1,(((u%1)+1)%1*CW)|0)];}
-// ---- country tints: the pink stays the base; each country's words take one of a few hues of the same family,
-// and neighbours (countries touching on the index map) never share one, so borders read at a glance
-var TINTS=[[1.0,.40,.60],[1.0,.66,.42],[.74,.54,1.0],[1.0,.34,.36],[1.0,.78,.86],[.96,.36,.90],[1.0,.88,.52]];
-var CTINT=(function(){var nb={},deg={};function link(a,b){if(!a||!b||a===b)return;(nb[a]=nb[a]||{})[b]=1;(nb[b]=nb[b]||{})[a]=1;}
+// ---- language tints: every colour is a shade of the same pink (the first is the original); each language takes one,
+// and two languages written side by side (in one country or in touching countries) never share a shade
+var TINTS=[[1.0,.40,.60],[1.0,.66,.80],[.82,.20,.46],[1.0,.30,.42],[.94,.42,.86],[1.0,.56,.56],[.74,.32,.66],[1.0,.84,.90],[.92,.14,.62]];
+var CNB=(function(){var nb={};function link(a,b){if(!a||!b||a===b)return;(nb[a]=nb[a]||{})[b]=1;(nb[b]=nb[b]||{})[a]=1;}
   for(var y=0;y<CH;y+=2)for(var x=0;x<CW;x+=2){var i=y*CW+x,c=CM[i];if(!c)continue;link(c,CM[y*CW+(x+2)%CW]);if(y+2<CH)link(c,CM[i+2*CW]);}
-  var ids=Object.keys(nb).map(Number).sort(function(a,b){return Object.keys(nb[b]).length-Object.keys(nb[a]).length;}),col={};
-  ids.forEach(function(c){var used={};for(var n in nb[c])if(col[n]!==undefined)used[col[n]]=1;var k=0;while(used[k]&&k<TINTS.length)k++;col[c]=k%TINTS.length;});
-  return function(c){return TINTS[col[c]!==undefined?col[c]:c%TINTS.length];};})();
+  return nb;})();
+function tintLanguages(items){var inC={},nb={};function link(a,b){if(a===b)return;(nb[a]=nb[a]||{})[b]=1;(nb[b]=nb[b]||{})[a]=1;}
+  items.forEach(function(it){(inC[it.cc]=inC[it.cc]||{})[it.k]=1;nb[it.k]=nb[it.k]||{};});
+  for(var c in inC){var own=Object.keys(inC[c]);var near=own.slice();for(var n in (CNB[c]||{}))if(inC[n])near=near.concat(Object.keys(inC[n]));
+    own.forEach(function(a){near.forEach(function(b){link(+a,+b);});});}
+  var col={},ks=Object.keys(nb).map(Number).sort(function(a,b){return Object.keys(nb[b]).length-Object.keys(nb[a]).length;});
+  ks.forEach(function(k){var used={};for(var n in nb[k])if(col[n]!==undefined)used[col[n]]=1;var t=0;while(used[t]&&t<TINTS.length)t++;
+    col[k]=t<TINTS.length?t:k%TINTS.length;});
+  items.forEach(function(it){it.c=TINTS[col[it.k]].map(function(x){return x*it.j;});});}
 function pick(iso,la,lo){for(var i=0;i<REG.length;i++){var g=REG[i];if(g[0]===iso&&la>=g[1]&&la<=g[2]&&lo>=g[3]&&lo<=g[4])return g[5];}return C2L[iso];}
 function wpick(ls){if(ls.length===1)return ls[0];return R()<.55?ls[0]:ls[1+((R()*(ls.length-1))|0)];}
 // ---- layout: rows of words; a word's midpoint decides land vs sea; land words take their country's (or region's) language
@@ -45,10 +51,10 @@ for(var lat=-1.08;lat<1.45;lat+=H*1.18){var circ=Math.cos(lat),lon=-Math.PI+R()*
   while(lon<Math.PI){var u=lon/(2*Math.PI)+.5,v=.5-lat/Math.PI,c=cid(u,v),iso=CISO[c],la=lat*180/Math.PI,lo=lon*180/Math.PI;
     var ls=c?pick(iso,la,lo):null, k=ls&&ls.length?LI[wpick(ls)]:((R()*LN.length)|0);
     var w=H*WID[k]/SH*.92,dl=w/Math.max(.05,circ),cm=cid(u+dl/(2*Math.PI)/2,v),j=.8+R()*.4;
-    if(cm&&c&&ls&&ls.length){var sz=.86+R()*.3;LAND.push({lat:lat+(R()-.5)*H*.35,lon:lon,r:1.002,w:w*sz,k:k,c:CTINT(c).map(function(x){return x*j;}),s:sz});CNT[k]++;}
+    if(cm&&c&&ls&&ls.length){var sz=.86+R()*.3;LAND.push({lat:lat+(R()-.5)*H*.35,lon:lon,r:1.002,w:w*sz,k:k,cc:c,j:j,s:sz});CNT[k]++;}
     else if(!cm&&!c&&R()<.2){SEA.push({lat:lat,lon:lon,r:.999,w:w*.9,k:k,c:[.10,.42,.40]});CNT[k]++;}
     lon+=dl+H*.9/Math.max(.05,circ);}}
-var TOTAL=LAND.length+SEA.length;
+tintLanguages(LAND);var TOTAL=LAND.length+SEA.length;
 // ---- editor order: English, the 7 biggest, then India's languages (lit well before the camera dives there), then the rest by size
 var INDIA=["Hindi","Bengali","Marathi","Telugu","Tamil","Gujarati","Kannada","Odia","Malayalam","Punjabi (Gurmukhi)","Assamese","Urdu"];
 var ORD=LN.map(function(l,i){return i;}).filter(function(i){return CNT[i]>0&&INDIA.indexOf(LN[i])<0&&LN[i]!=="English";}).sort(function(a,b){return CNT[b]-CNT[a];});
