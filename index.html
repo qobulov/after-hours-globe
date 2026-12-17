@@ -42,7 +42,9 @@ function tintLanguages(items){var inC={},nb={};function link(a,b){if(a===b)retur
   var col={},ks=Object.keys(nb).map(Number).sort(function(a,b){return Object.keys(nb[b]).length-Object.keys(nb[a]).length;});
   ks.forEach(function(k){var used={};for(var n in nb[k])if(col[n]!==undefined)used[col[n]]=1;var t=0;while(used[t]&&t<TINTS.length)t++;
     col[k]=t<TINTS.length?t:k%TINTS.length;});
-  items.forEach(function(it){it.c=TINTS[col[it.k]].map(function(x){return x*it.j;});});}
+  // north to south the shade goes from deep to pale: f is 0 at the northern edge of the words and 1 at the southern
+  items.forEach(function(it){var f=Math.min(1,Math.max(0,(1.45-it.lat)/2.53)),dark=.42+.58*f,pale=.5*f*f;
+    it.c=TINTS[col[it.k]].map(function(x){return Math.min(1.2,(x*dark+(1-x*dark)*pale)*it.j);});});}
 function pick(iso,la,lo){for(var i=0;i<REG.length;i++){var g=REG[i];if(g[0]===iso&&la>=g[1]&&la<=g[2]&&lo>=g[3]&&lo<=g[4])return g[5];}return C2L[iso];}
 function wpick(ls){if(ls.length===1)return ls[0];return R()<.55?ls[0]:ls[1+((R()*(ls.length-1))|0)];}
 // ---- layout: rows of words; a word's midpoint decides land vs sea; land words take their country's (or region's) language
